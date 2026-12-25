@@ -1,0 +1,8 @@
+# Эти файлы не загружаются на Vercel при деплое из терминала
+.env
+.env.*
+.git
+.claude
+.vercel
+node_modules
+data

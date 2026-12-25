@@ -1,5 +1,7 @@
 # Трекер привычек
 
+**Сайт: [habit-tracker-tau-henna.vercel.app](https://habit-tracker-tau-henna.vercel.app)** (вход по паролю)
+
 Небольшое full-stack приложение: отмечаете выполненные дни, видите серии и план недели. Работает на вашем компьютере или на Vercel, данные хранятся в облачной базе [Turso](https://turso.tech) (совместима с SQLite).
 
 ## Запуск
