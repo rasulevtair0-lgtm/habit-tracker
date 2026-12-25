@@ -1,10 +1,10 @@
 'use strict';
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { createHabits, ApiError } = require('./habits');
+const { isSame, sessionCookie, hasSession } = require('./session');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const MAX_BODY = 64 * 1024;
@@ -16,10 +16,7 @@ const STATIC = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8']
 };
 
-async function readJson(req) {
-  if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) {
-    throw new ApiError(415, 'Ожидался Content-Type: application/json');
-  }
+async function readBody(req) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -27,22 +24,24 @@ async function readJson(req) {
     if (size > MAX_BODY) throw new ApiError(413, 'Слишком большой запрос');
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function readJson(req) {
+  if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) {
+    throw new ApiError(415, 'Ожидался Content-Type: application/json');
+  }
+  const body = await readBody(req);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(body);
   } catch {
     throw new ApiError(400, 'Некорректный JSON');
   }
 }
 
-const sha256 = (text) => crypto.createHash('sha256').update(text).digest();
-
-// HTTP Basic: окно входа показывает сам браузер, логин может быть любым
-function isAuthorized(req, password) {
-  const encoded = /^Basic (.+)$/i.exec(req.headers.authorization || '')?.[1];
-  if (!encoded) return false;
-  const pair = Buffer.from(encoded, 'base64').toString('utf8');
-  const colon = pair.indexOf(':');
-  return colon >= 0 && crypto.timingSafeEqual(sha256(pair.slice(colon + 1)), sha256(password));
+function loginPage(failed) {
+  const html = fs.readFileSync(path.join(PUBLIC_DIR, 'login.html'), 'utf8');
+  return failed ? html.replace('role="alert" hidden', 'role="alert"') : html;
 }
 
 // Без password вход не требуется: так приложение работает локально
@@ -83,13 +82,25 @@ function createHandler(db, getToday, password) {
       res.end(JSON.stringify(body));
     };
 
-    if (password && !isAuthorized(req, password)) {
-      res.setHeader('WWW-Authenticate', 'Basic realm="Habit tracker", charset="UTF-8"');
-      return send(401, { error: 'Нужен пароль' });
-    }
+    const sendLogin = (failed) => {
+      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(loginPage(failed));
+    };
 
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (url.pathname === '/login') {
+        if (password && req.method === 'POST') {
+          const given = new URLSearchParams(await readBody(req)).get('password') || '';
+          if (!isSame(given.trim(), password)) return sendLogin(true);
+          res.setHeader('Set-Cookie', sessionCookie(password, req.headers['x-forwarded-proto'] === 'https'));
+        }
+        return res.writeHead(303, { Location: '/' }).end();
+      }
+      // Без входа доступны только страница входа и её стили
+      if (password && url.pathname !== '/style.css' && !hasSession(req.headers.cookie, password)) {
+        return url.pathname === '/' ? sendLogin(false) : send(401, { error: 'Нужен пароль' });
+      }
       if (url.pathname.startsWith('/api/')) {
         return send(...await handleApi(req, url));
       }

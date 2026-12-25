@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const { createServer } = require('../server/app');
 const { vercelConfig } = require('../server/config');
+const { sessionCookie, hasSession } = require('../server/session');
 const vercelHandler = require('../api/index');
 
 const ENV = {
@@ -33,16 +34,38 @@ test('на Vercel обязательны все переменные', () => {
 test('пароль закрывает и страницу, и API', async () => {
   // До базы запросы дойти не должны, поэтому её нет
   await withServer(createServer(null, undefined, ENV.APP_PASSWORD), async (base) => {
-    const status = async (url, password) => (await fetch(base + url, {
-      headers: password === undefined ? {} : { Authorization: 'Basic ' + Buffer.from('me:' + password).toString('base64') }
-    })).status;
-    for (const url of ['/', '/app.js', '/api/overview']) {
-      assert.equal(await status(url), 401, url);
-      assert.equal(await status(url, 'нет'), 401, url);
-    }
-    assert.equal(await status('/', ENV.APP_PASSWORD), 200);
-    assert.match((await fetch(base)).headers.get('www-authenticate'), /^Basic /);
+    const get = (url, cookie) => fetch(base + url, { headers: cookie ? { cookie } : {} });
+    const login = (password) => fetch(base + '/login', {
+      method: 'POST', redirect: 'manual', body: new URLSearchParams({ password })
+    });
+
+    const page = await get('/');
+    assert.equal(page.status, 401);
+    assert.match(await page.text(), /action="\/login"[^]*role="alert" hidden/);
+    assert.equal((await get('/style.css')).status, 200);
+    for (const url of ['/app.js', '/api/overview']) assert.equal((await get(url)).status, 401, url);
+
+    const wrong = await login('нет');
+    assert.equal(wrong.status, 401);
+    assert.equal(wrong.headers.get('set-cookie'), null);
+    assert.match(await wrong.text(), /role="alert">Неверный пароль/);
+
+    const ok = await login(ENV.APP_PASSWORD);
+    assert.equal(ok.status, 303);
+    assert.match(ok.headers.get('set-cookie'), /HttpOnly; SameSite=Lax/);
+    const cookie = ok.headers.get('set-cookie').split(';')[0];
+    assert.equal((await get('/app.js', cookie)).status, 200);
+    assert.equal((await get('/app.js', cookie + 'x')).status, 401);
   });
+});
+
+test('сеанс истекает и не переживает смену пароля', () => {
+  const now = Date.now();
+  const cookie = sessionCookie('a', true, now).split(';')[0];
+  assert.equal(hasSession(cookie, 'a', now), true);
+  assert.equal(hasSession(cookie, 'b', now), false);
+  assert.equal(hasSession(cookie, 'a', now + 31 * 86400000), false);
+  assert.equal(hasSession(cookie.replace(/=\d+/, '=99999999999'), 'a', now), false);
 });
 
 test('без настроек функция Vercel закрыта', async (t) => {

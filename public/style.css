@@ -132,3 +132,5 @@ fieldset { margin-inline: 0; margin-bottom: 0; padding: 0; border: 0; }
 @media (max-width: 480px) {
   .week-nav h2 { font-size: 19px; }
 }
+
+.login { max-width: 400px; }

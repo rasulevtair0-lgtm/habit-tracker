@@ -57,6 +57,7 @@
     } catch {
       throw new Error('Сервер не отвечает. Изменение не сохранено');
     }
+    if (res.status === 401) location.reload(); // вход истёк, сервер покажет страницу входа
     const payload = res.status === 204 ? null : await res.json().catch(() => null);
     if (!res.ok) throw new Error(payload?.error || 'Ошибка сервера');
     return payload;
