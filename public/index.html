@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Трекер привычек</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffd63d'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%231d1733' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <div class="top">
+        <div>
+          <h1>Трекер привычек</h1>
+          <p id="today-label"></p>
+        </div>
+        <button id="add" class="btn btn-dark" type="button">Новая привычка</button>
+      </div>
+      <dl class="summary" id="summary" hidden>
+        <div><dt>Сделано сегодня</dt><dd id="sum-today"></dd></div>
+        <div><dt id="sum-week-label">План недели</dt><dd id="sum-week"></dd></div>
+      </dl>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="offline" class="empty" hidden>
+      <h2>Сервер не отвечает</h2>
+      <p>Проверьте интернет. Если трекер запущен на вашем компьютере, проверьте, что работает <code>npm start</code>.</p>
+      <button id="retry" class="btn btn-dark" type="button">Повторить</button>
+    </section>
+
+    <section id="empty" class="empty" hidden>
+      <h2>Привычек пока нет</h2>
+      <p>Добавьте первую и отмечайте дни, когда её выполнили.</p>
+      <button id="add-first" class="btn btn-dark" type="button">Добавить привычку</button>
+    </section>
+
+    <section id="week" aria-labelledby="week-label" hidden>
+      <div class="week-nav">
+        <h2 id="week-label"></h2>
+        <button id="this-week" class="btn" type="button">К текущей</button>
+        <button id="prev" class="btn btn-icon" type="button" aria-label="Предыдущая неделя">←</button>
+        <button id="next" class="btn btn-icon" type="button" aria-label="Следующая неделя">→</button>
+      </div>
+      <ul id="habits"></ul>
+    </section>
+
+    <section id="activity" aria-labelledby="activity-title" hidden>
+      <h2 id="activity-title">Активность за 18 недель</h2>
+      <p id="activity-text"></p>
+      <div id="heatmap" aria-hidden="true"></div>
+    </section>
+
+    <details id="archive" hidden>
+      <summary id="archive-title"></summary>
+      <ul id="archived"></ul>
+    </details>
+  </main>
+
+  <dialog id="habit-dialog" aria-labelledby="dialog-title">
+    <form id="habit-form" novalidate>
+      <h2 id="dialog-title"></h2>
+      <label for="name">Название</label>
+      <input id="name" maxlength="40" autocomplete="off" placeholder="Например, чтение">
+      <label for="goal">Сколько дней в неделю</label>
+      <select id="goal"></select>
+      <fieldset>
+        <legend>Цвет</legend>
+        <div id="colors"></div>
+      </fieldset>
+      <p id="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="btn btn-dark" type="submit">Сохранить</button>
+        <button class="btn" type="button" data-close>Отмена</button>
+      </div>
+      <div class="actions extra" id="edit-actions">
+        <button id="to-archive" class="btn" type="button">В архив</button>
+        <button id="delete" class="btn btn-danger" type="button">Удалить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p>Все её отметки будут стёрты. Вернуть их не получится.</p>
+    <div class="actions">
+      <button id="confirm-delete" class="btn btn-danger" type="button">Удалить навсегда</button>
+      <button class="btn" type="button" data-close>Отмена</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
